@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="../css/vigilante_2.css">
+  <title>RPG Portrait Overlay - Sem Ímpeto</title>
+</head>
+
+<body>
+
+  <div class="portrait-shell">
+    <img class="outer-frame" src="../img/-borda-vigilante.png" alt="Borda externa" />
+
+    <div class="portrait-card">
+      <img id="char-img" class="character-art" src="../img/Medo.png" alt="Personagem" />
+
+      <div class="ui-layer">
+        <div class="status-row">
+          <div class="badge">PV</div>
+          <div class="value-text" id="pv-current">0</div>
+          <div class="separator">/</div>
+          <div class="value-text" id="pv-max">0</div>
+        </div>
+
+        <div class="status-row">
+          <div class="badge">PD</div>
+          <div class="value-text" id="pd-current">0</div>
+          <div class="separator">/</div>
+          <div class="value-text" id="pd-max">0</div>
+        </div>
+      </div>
+
+      <div class="character-name" id="char-name">???</div>
+    </div>
+  </div>
+
+  <script>
+    const SHEET_ID = "1gCkkTlXNal00CA0tRmSRL9JWGUV2fNbIkjRqJKTeufs";
+    const API_KEY = "AIzaSyBm3akLENKI1nI6lBp3L0Re73mchYcUozU";
+
+    // Nome exato da aba e o ID da coluna A (ex: "amanda", "antonio", "heitor", "raven", "val")
+    const ABA_NOME = "Página1";
+    const PERSONAGEM_ID = "amanda";
+
+    // Lê de A até G (ignora a coluna H de Ímpeto)
+    const API_URL = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}/values/${ABA_NOME}!A:G?key=${API_KEY}`;
+
+    let ultimoEstadoConhecido = null;
+
+    function updateOverlay(data) {
+      if (data.nome && document.getElementById("char-name")) {
+        document.getElementById("char-name").innerText = data.nome;
+      }
+
+      if (data.fotoUrl) {
+        const imgEl = document.getElementById("char-img");
+        if (imgEl && !imgEl.src.endsWith(data.fotoUrl.replace(/^\.\.\//, ""))) {
+          imgEl.src = data.fotoUrl;
+        }
+      }
+
+      if (document.getElementById("pv-current")) document.getElementById("pv-current").innerText = data.pvAtual ?? 0;
+      if (document.getElementById("pv-max")) document.getElementById("pv-max").innerText = data.pvMax ?? 0;
+      
+      if (document.getElementById("pd-current")) document.getElementById("pd-current").innerText = data.pdAtual ?? 0;
+      if (document.getElementById("pd-max")) document.getElementById("pd-max").innerText = data.pdMax ?? 0;
+    }
+
+    async function fetchSheetData() {
+      try {
+        const response = await fetch(API_URL);
+        if (!response.ok) throw new Error(`Erro HTTP API: ${response.status}`);
+
+        const result = await response.json();
+        const rows = result.values;
+
+        if (!rows || rows.length === 0) return;
+
+        for (let i = 1; i < rows.length; i++) {
+          let colunas = rows[i];
+
+          // Busca pelo ID na Coluna A (índice 0)
+          if (colunas && colunas[0] && colunas[0].trim().toLowerCase() === PERSONAGEM_ID.toLowerCase()) {
+            const dadosPersonagem = {
+              id: colunas[0].trim(),
+              nome: colunas[1] || "???",
+              fotoUrl: colunas[2] || "",
+              pvMax: Number(colunas[3]) || 0,
+              pvAtual: Number(colunas[4]) || 0,
+              pdMax: Number(colunas[5]) || 0,
+              pdAtual: Number(colunas[6]) || 0
+            };
+
+            const jsonAtual = JSON.stringify(dadosPersonagem);
+
+            if (!ultimoEstadoConhecido || jsonAtual !== JSON.stringify(ultimoEstadoConhecido)) {
+              ultimoEstadoConhecido = dadosPersonagem;
+              updateOverlay(dadosPersonagem);
+            }
+            break;
+          }
+        }
+      } catch (error) {
+        console.error("Erro ao buscar dados da API do Google:", error);
+      }
+    }
+
+    fetchSheetData();
+    setInterval(fetchSheetData, 4000);
+  </script>
+</body>
+
+</html>
